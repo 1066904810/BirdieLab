@@ -73,3 +73,6 @@ tests/
 # TacSL sensor
 **/tactile_record/*
 **/gelsight_r15_data/*
+
+# Large local archives
+source/test_0/test_0/assets/robot/unitree_model.zip
