@@ -271,12 +271,18 @@ class MySceneCfg(InteractiveSceneCfg):  # 定义交互式训练场景配置。
 @configclass  # 将下面的类注册为 Isaac Lab 配置类。
 class CommandsCfg:  # 定义策略需要跟踪的外部命令配置。
     """Command specifications for COD balance velocity tracking."""
-    base_height = mdp.UniformPoseCommandCfg(  # 创建底盘位置命令配置。
+    base_pos = mdp.UniformPoseCommandCfg(  # 创建底盘位置命令配置。
         asset_name="robot",  # 指定作用的资产名称。
+        body_name=BASE_BODY_NAME,
         resampling_time_range=(12.0, 12.0),  # 设置命令重采样时间范围。
         debug_vis=True,  # 设置是否显示调试可视化。
         ranges=mdp.UniformPoseCommandCfg.Ranges(  # 定义命令采样范围。
-            pos_z=(0.6, 0.8),  # 设置z轴位置范围。
+            pos_x=(0,0),
+            pos_y=(0,0),
+            pos_z=(0.0, 0.2),  # 设置z轴位置范围。
+            roll=(0,0),
+            pitch=(0,0),
+            yaw=(0,0)
         ),
     )
 
@@ -361,7 +367,7 @@ class ObservationsCfg:  # 定义策略观测配置。
         # 高度命令。
         height_commands = ObsTerm(  # 添加速度命令观测项。
             func=mdp.generated_commands,  # 指定该项调用的函数。
-            params={"command_name": "base_height"},  # 设置参数字典。
+            params={"command_name": "base_pos"},  # 设置参数字典。
         )
         # 关节传感器数据。
         # 读取模型中所有关节的位置和速度，包括主动关节和被动连杆关节。
@@ -542,13 +548,14 @@ class RewardsCfg:  # 定义强化学习奖励项配置。
             "asset_cfg": SceneEntityCfg("robot"),
         },
     )
+
+    #此处高度跟踪效果不好
     track_base_height_exp = RewTerm(  # 定义底盘高度跟踪奖励。
         func=custom_mdp.track_base_height_exp,  # 指定该项调用的函数。
-        weight=8,  # 设置奖励权重。
+        weight=-0.0,  # 设置奖励权重。
         params={  # 设置参数字典。
-            "target_height_range": (0.8,0.9),  # 设置每个环境随机采样的目标底盘高度范围。
-            "tracking_height_sigma": 0.05,
-            "asset_cfg": SceneEntityCfg("robot"),
+            "command_name": "base_pos",
+            "std": math.sqrt(0.05),
         },
     )
     # 平衡车重点：限制 z 方向速度、roll/pitch 角速度、姿态倾斜。

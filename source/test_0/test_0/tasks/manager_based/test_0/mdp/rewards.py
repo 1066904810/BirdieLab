@@ -90,25 +90,24 @@ def penalty_tracking_lin_vel_xy_exp(
 
 def track_base_height_exp(
     env: ManagerBasedRLEnv,
-    target_height_range: tuple[float, float],
-    tracking_height_sigma: float,
+    command_name: str,
+    std: float,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
-    """Reward tracking a randomized target base/root height.
+    """Reward tracking the commanded base/root height.
 
-    Genesis reference:
-        base_height_error = square(base_pos[:, 2] - commands[:, 3])
-        reward = exp(-base_height_error / tracking_height_sigma)
+    The height target should come from the same command that is also exposed to
+    the policy observation.  For ``UniformPoseCommandCfg`` the generated command
+    stores target position in the first three columns, so column 2 is ``pos_z``.
 
-    In this Isaac Lab environment the height command is not part of
-    ``base_velocity``, so a per-environment target height is sampled from
-    ``target_height_range`` and reused during the run.
+    This follows the same parameter style as Isaac Lab's velocity tracking
+    rewards: ``command_name`` selects the command and ``std`` controls the
+    exponential tracking tolerance.
     """
     asset: Articulation = env.scene[asset_cfg.name]
-    target_heights = getattr(env, "_target_base_heights", None)
-    if target_heights is None or target_heights.shape[0] != env.num_envs:
-        min_height, max_height = target_height_range
-        target_heights = torch.empty(env.num_envs, device=env.device).uniform_(min_height, max_height)
-        setattr(env, "_target_base_heights", target_heights)
-    height_error = torch.square(asset.data.root_pos_w[:, 2] - target_heights)
-    return torch.exp(-height_error / tracking_height_sigma)
+    command = env.command_manager.get_command(command_name)
+    target_height = command[:, 2]
+    base_height = asset.data.root_pos_w[:, 2] - env.scene.env_origins[:, 2]
+
+    height_error = torch.square(base_height - target_height)
+    return 1.0-torch.exp(-height_error / std**2)
