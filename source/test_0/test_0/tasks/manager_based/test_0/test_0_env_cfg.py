@@ -72,7 +72,7 @@ COD_ALL_JOINT_NAMES = [  # 定义全部关节名称列表。
     "Right_front_joint",  # 右前腿关节名称。
     "Right_front_child1_joint",  # 右前腿第 1 个子关节名称。
     "Right_front_child2_joint",  # 右前腿第 2 个子关节名称。
-    "Right_front_joint3_joint",  # 右前腿第 3 个子关节名称。
+    "Right_front_child3_joint",  # 右前腿第 3 个子关节名称。
     "Right_rear_joint",  # 右后腿关节名称。
     "Right_rear_child1_joint",  # 右后腿子关节名称。
     "Right_Wheel_joint",  # 右轮关节名称。
@@ -327,7 +327,7 @@ class ActionsCfg:  # 定义策略输出动作配置。
     wheel_vel = mdp.JointVelocityActionCfg(  # 定义轮子关节速度控制动作。
         asset_name="robot",  # 指定作用的资产名称。
         joint_names=COD_WHEEL_JOINT_NAMES,  # 指定关节名称。
-        scale=6.0,  # 降低轮速动作幅度，减少加减速时机体大倾角。
+        scale=0.6,  # 降低轮速动作幅度，减少加减速时机体大倾角。
         use_default_offset=True,  # 设置是否使用默认偏置。
 
     )
@@ -344,16 +344,16 @@ class ObservationsCfg:  # 定义策略观测配置。
         # base 状态观测。
         base_lin_vel = ObsTerm(  # 添加底盘线速度观测项。
             func=mdp.base_lin_vel,  # 指定该项调用的函数。
-            noise=Unoise(n_min=-0.005, n_max=0.005),  # 设置观测噪声。
+            noise=Unoise(n_min=-0.05, n_max=0.05),  # 设置观测噪声。
         )
         base_ang_vel = ObsTerm(  # 添加底盘角速度观测项。
             func=mdp.base_ang_vel,  # 指定该项调用的函数。
             noise=Unoise(n_min=-0.01, n_max=0.01),  # 设置观测噪声。
         )
-        base_pos_z = ObsTerm(  # 添加底盘高度观测项。
-            func=mdp.base_pos_z,  # 指定该项调用的函数。
-            noise=Unoise(n_min=-0.01, n_max=0.01),  # 设置观测噪声。
-        )
+        # base_pos_z = ObsTerm(  # 添加底盘高度观测项。
+        #     func=mdp.base_pos_z,  # 指定该项调用的函数。
+        #     noise=Unoise(n_min=-0.01, n_max=0.01),  # 设置观测噪声。
+        # )
         projected_gravity = ObsTerm(  # 添加重力投影观测项。
             func=mdp.projected_gravity,  # 指定该项调用的函数。
             noise=Unoise(n_min=-0.02, n_max=0.02),  # 设置观测噪声。
@@ -364,21 +364,21 @@ class ObservationsCfg:  # 定义策略观测配置。
             func=mdp.generated_commands,  # 指定该项调用的函数。
             params={"command_name": "base_velocity"},  # 设置参数字典。
         )
-        # 高度命令。
-        height_commands = ObsTerm(  # 添加速度命令观测项。
-            func=mdp.generated_commands,  # 指定该项调用的函数。
-            params={"command_name": "base_pos"},  # 设置参数字典。
-        )
+        # # 高度命令。
+        # height_commands = ObsTerm(  # 添加速度命令观测项。
+        #     func=mdp.generated_commands,  # 指定该项调用的函数。
+        #     params={"command_name": "base_pos"},  # 设置参数字典。
+        # )
         # 关节传感器数据。
         # 读取模型中所有关节的位置和速度，包括主动关节和被动连杆关节。
         joint_pos = ObsTerm(  # 添加关节位置观测项。
             func=mdp.joint_pos_rel,  # 指定该项调用的函数。
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ALL_JOINT_NAMES)},  # 设置参数字典。
-            noise=Unoise(n_min=-0.005, n_max=0.005),  # 设置观测噪声。
+            params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_LEG_ACTUATED_JOINT_NAMES)},  # 设置参数字典。
+            noise=Unoise(n_min=-0.05, n_max=0.05),  # 设置观测噪声。
         )
         joint_vel = ObsTerm(  # 添加关节速度观测项。
             func=mdp.joint_vel_rel,  # 指定该项调用的函数。
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ALL_JOINT_NAMES)},  # 设置参数字典。
+            params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ACTUATED_JOINT_NAMES)},  # 设置参数字典。
             noise=Unoise(n_min=-0.3, n_max=0.3),  # 设置观测噪声。
         )
 
@@ -483,8 +483,8 @@ class EventCfg:  # 定义环境随机化与重置事件配置。
         interval_range_s=(10.0, 15.0),  # 设置事件触发时间间隔。
         params={  # 设置参数字典。
             "velocity_range": {
-                "x": (-0.05, 0.05),
-                "y": (-0.02, 0.02),
+                "x": (-0.1, 0.1),
+                "y": (-0.1, 0.1),
             }
         },
     )
@@ -571,10 +571,37 @@ class RewardsCfg:  # 定义强化学习奖励项配置。
         weight=-3.0e-3,  # 设置奖励权重。
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ACTUATED_JOINT_NAMES)},  # 设置参数字典。
     )
-    dof_acc_l2 = RewTerm(  # 定义关节加速度惩罚。
-        func=mdp.joint_acc_l2,  # 指定该项调用的函数。
-        weight=-1.0e-5,  # 设置奖励权重。
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ACTUATED_JOINT_NAMES)},  # 设置参数字典。
+    # Keep the original total penalty exactly decomposed by joint so TensorBoard
+    # identifies which actuator produces the acceleration spikes.
+    dof_acc_left_front_l2 = RewTerm(
+        func=mdp.joint_acc_l2,
+        weight=-1.0e-5,
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Left_front_joint"])},
+    )
+    dof_acc_left_rear_l2 = RewTerm(
+        func=mdp.joint_acc_l2,
+        weight=-1.0e-5,
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Left_rear_joint"])},
+    )
+    dof_acc_left_wheel_l2 = RewTerm(
+        func=mdp.joint_acc_l2,
+        weight=-1.0e-5,
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Left_Wheel_joint"])},
+    )
+    dof_acc_right_front_l2 = RewTerm(
+        func=mdp.joint_acc_l2,
+        weight=-1.0e-5,
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Right_front_joint"])},
+    )
+    dof_acc_right_rear_l2 = RewTerm(
+        func=mdp.joint_acc_l2,
+        weight=-1.0e-5,
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Right_rear_joint"])},
+    )
+    dof_acc_right_wheel_l2 = RewTerm(
+        func=mdp.joint_acc_l2,
+        weight=-1.0e-5,
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Right_Wheel_joint"])},
     )
     action_rate_l2 = RewTerm(func=mdp.action_rate_l2, weight=-0.03)  # 惩罚动作变化率。
 

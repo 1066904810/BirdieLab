@@ -13,7 +13,7 @@ from . import agents
 
 gym.register(
     # COD 双轮平衡机器人速度跟踪训练环境
-    id="COD-Balance-Velocity-Rough-v0",
+    id="COD-Balance",
     entry_point="isaaclab.envs:ManagerBasedRLEnv",
     disable_env_checker=True,
     kwargs={

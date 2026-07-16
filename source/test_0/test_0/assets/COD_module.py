@@ -18,10 +18,10 @@ from isaaclab.assets.articulation import ArticulationCfg
 _THIS_DIR = Path(__file__).resolve().parent
 
 # COD 机器人 USD 目录
-COD_MODULE_DIR = _THIS_DIR / "robot" / "COD-2026RoboMaster-Balance-Simulation_File" / "USD"
+COD_MODULE_DIR = _THIS_DIR / "robot" / "RL_Birdmodel" / "usd"
 
 # COD 机器人 USD 文件路径
-COD_USD_PATH = COD_MODULE_DIR / "COD-2026RoboMaster-Balance.usd"
+COD_USD_PATH = COD_MODULE_DIR / "RL_Model_1.usd"
 
 
 # XML 中定义的所有关节
@@ -36,7 +36,7 @@ COD_ALL_JOINT_NAMES = [
     "Right_front_joint",
     "Right_front_child1_joint",
     "Right_front_child2_joint",
-    "Right_front_joint3_joint",
+    "Right_front_child3_joint",
     "Right_rear_joint",
     "Right_rear_child1_joint",
     # "Right_Wheel_joint",
@@ -74,7 +74,7 @@ COD_PASSIVE_JOINT_NAMES = [
     "Left_rear_child1_joint",
     "Right_front_child1_joint",
     "Right_front_child2_joint",
-    "Right_front_joint3_joint",
+    "Right_front_child3_joint",
     "Right_rear_child1_joint",
 ]
 
@@ -130,14 +130,14 @@ COD_ROBOT_CFG = ArticulationCfg(
         ),
         articulation_props=sim_utils.ArticulationRootPropertiesCfg(
             enabled_self_collisions=False,
-            solver_position_iteration_count=4,
-            solver_velocity_iteration_count=0,
+            solver_position_iteration_count=32,
+            solver_velocity_iteration_count=1,
         ),
     ),
     # 定义机器人初始状态
     init_state=ArticulationCfg.InitialStateCfg(
         # 初始放置高度，建议略高于地面，避免一开始穿模
-        pos=(0.0, 0.0, 0.4),
+        pos=(0.0, 0.0, 0.012),
         # 根据 XML 中所有关节名称设置初始关节位置
         joint_pos={
             # 左前连杆
@@ -153,7 +153,7 @@ COD_ROBOT_CFG = ArticulationCfg(
             "Right_front_joint": 0.0,
             "Right_front_child1_joint": 0.0,
             "Right_front_child2_joint": 0.0,
-            "Right_front_joint3_joint": 0.0,
+            "Right_front_child3_joint": 0.0,
             # 右后连杆与右轮
             "Right_rear_joint": 0.0,
             "Right_rear_child1_joint": 0.0,
@@ -199,7 +199,7 @@ COD_ROBOT_CFG = ArticulationCfg(
             effort_limit_sim=0.0,
             velocity_limit_sim=30.0,
             stiffness=0.0,
-            damping=0.02,
+            damping=0.1,
             friction=0.0,
         ),
     },
