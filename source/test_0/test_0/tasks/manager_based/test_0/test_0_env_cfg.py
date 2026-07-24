@@ -72,7 +72,7 @@ COD_ALL_JOINT_NAMES = [  # 定义全部关节名称列表。
     "Right_front_joint",  # 右前腿关节名称。
     "Right_front_child1_joint",  # 右前腿第 1 个子关节名称。
     "Right_front_child2_joint",  # 右前腿第 2 个子关节名称。
-    "Right_front_child3_joint",  # 右前腿第 3 个子关节名称。
+    "Right_front_joint3_joint",  # 右前腿第 3 个子关节名称。
     "Right_rear_joint",  # 右后腿关节名称。
     "Right_rear_child1_joint",  # 右后腿子关节名称。
     "Right_Wheel_joint",  # 右轮关节名称。
@@ -297,9 +297,9 @@ class CommandsCfg:  # 定义策略需要跟踪的外部命令配置。
         ranges=mdp.UniformVelocityCommandCfg.Ranges(  # 定义命令采样范围。
             # 双轮平衡机器人主要跟踪前进速度和 yaw 角速度。
             # 平地训练阶段建议先不训练 y 方向侧移。
-            lin_vel_x=(-1.0, 1.0),  # 设置 x 方向线速度范围。
+            lin_vel_x=(-1.5, 1.5),  # 设置 x 方向线速度范围。
             lin_vel_y=(0.0, 0.0),  # 设置 y 方向线速度范围。
-            ang_vel_z=(-2.0, 2.0),  # 设置 yaw 角速度范围。
+            ang_vel_z=(-1.5, 1.5),  # 设置 yaw 角速度范围。
             heading=(-math.pi, math.pi),  # 设置航向角范围。
         ),
     )
@@ -321,13 +321,13 @@ class ActionsCfg:  # 定义策略输出动作配置。
     joint_pos = mdp.JointPositionActionCfg(  # 定义腿部关节位置控制动作。
         asset_name="robot",  # 指定作用的资产名称。
         joint_names=COD_LEG_ACTUATED_JOINT_NAMES,  # 指定关节名称。
-        scale=0.3,  # 设置动作缩放系数。
+        scale=0.5,  # 设置动作缩放系数。
         use_default_offset=True,  # 设置是否使用默认偏置。
     )
     wheel_vel = mdp.JointVelocityActionCfg(  # 定义轮子关节速度控制动作。
         asset_name="robot",  # 指定作用的资产名称。
         joint_names=COD_WHEEL_JOINT_NAMES,  # 指定关节名称。
-        scale=0.6,  # 降低轮速动作幅度，减少加减速时机体大倾角。
+        scale=40.0,  # 降低轮速动作幅度，减少加减速时机体大倾角。
         use_default_offset=True,  # 设置是否使用默认偏置。
 
     )
@@ -344,16 +344,16 @@ class ObservationsCfg:  # 定义策略观测配置。
         # base 状态观测。
         base_lin_vel = ObsTerm(  # 添加底盘线速度观测项。
             func=mdp.base_lin_vel,  # 指定该项调用的函数。
-            noise=Unoise(n_min=-0.05, n_max=0.05),  # 设置观测噪声。
+            noise=Unoise(n_min=-0.005, n_max=0.005),  # 设置观测噪声。
         )
         base_ang_vel = ObsTerm(  # 添加底盘角速度观测项。
             func=mdp.base_ang_vel,  # 指定该项调用的函数。
             noise=Unoise(n_min=-0.01, n_max=0.01),  # 设置观测噪声。
         )
-        # base_pos_z = ObsTerm(  # 添加底盘高度观测项。
-        #     func=mdp.base_pos_z,  # 指定该项调用的函数。
-        #     noise=Unoise(n_min=-0.01, n_max=0.01),  # 设置观测噪声。
-        # )
+        base_pos_z = ObsTerm(  # 添加底盘高度观测项。
+            func=mdp.base_pos_z,  # 指定该项调用的函数。
+            noise=Unoise(n_min=-0.01, n_max=0.01),  # 设置观测噪声。
+        )
         projected_gravity = ObsTerm(  # 添加重力投影观测项。
             func=mdp.projected_gravity,  # 指定该项调用的函数。
             noise=Unoise(n_min=-0.02, n_max=0.02),  # 设置观测噪声。
@@ -364,21 +364,21 @@ class ObservationsCfg:  # 定义策略观测配置。
             func=mdp.generated_commands,  # 指定该项调用的函数。
             params={"command_name": "base_velocity"},  # 设置参数字典。
         )
-        # # 高度命令。
-        # height_commands = ObsTerm(  # 添加速度命令观测项。
-        #     func=mdp.generated_commands,  # 指定该项调用的函数。
-        #     params={"command_name": "base_pos"},  # 设置参数字典。
-        # )
+        # 高度命令。
+        height_commands = ObsTerm(  # 添加速度命令观测项。
+            func=mdp.generated_commands,  # 指定该项调用的函数。
+            params={"command_name": "base_pos"},  # 设置参数字典。
+        )
         # 关节传感器数据。
         # 读取模型中所有关节的位置和速度，包括主动关节和被动连杆关节。
         joint_pos = ObsTerm(  # 添加关节位置观测项。
             func=mdp.joint_pos_rel,  # 指定该项调用的函数。
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_LEG_ACTUATED_JOINT_NAMES)},  # 设置参数字典。
-            noise=Unoise(n_min=-0.05, n_max=0.05),  # 设置观测噪声。
+            params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ALL_JOINT_NAMES)},  # 设置参数字典。
+            noise=Unoise(n_min=-0.005, n_max=0.005),  # 设置观测噪声。
         )
         joint_vel = ObsTerm(  # 添加关节速度观测项。
             func=mdp.joint_vel_rel,  # 指定该项调用的函数。
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ACTUATED_JOINT_NAMES)},  # 设置参数字典。
+            params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ALL_JOINT_NAMES)},  # 设置参数字典。
             noise=Unoise(n_min=-0.3, n_max=0.3),  # 设置观测噪声。
         )
 
@@ -429,9 +429,9 @@ class EventCfg:  # 定义环境随机化与重置事件配置。
         params={  # 设置参数字典。
             "asset_cfg": SceneEntityCfg("robot", body_names=BASE_BODY_NAME),
             "com_range": {
-                "x": (-0.005, 0.005),
-                "y": (-0.005, 0.005),
-                "z": (-0.002, 0.002),
+                "x": (-0.1, 0.1),
+                "y": (-0.1, 0.1),
+                "z": (-0.2, 0.2),
             },
         },
     )
@@ -483,8 +483,8 @@ class EventCfg:  # 定义环境随机化与重置事件配置。
         interval_range_s=(10.0, 15.0),  # 设置事件触发时间间隔。
         params={  # 设置参数字典。
             "velocity_range": {
-                "x": (-0.1, 0.1),
-                "y": (-0.1, 0.1),
+                "x": (-0.05, 0.05),
+                "y": (-0.02, 0.02),
             }
         },
     )
@@ -496,10 +496,10 @@ class RewardsCfg:  # 定义强化学习奖励项配置。
     # 任务奖励：跟踪前进速度和 yaw 角速度。
     track_lin_vel_xy_exp = RewTerm(  # 定义 xy 平面线速度跟踪奖励。
         func=mdp.track_lin_vel_xy_exp,  # 指定该项调用的函数。
-        weight=2.0,  # 设置奖励权重。
+        weight=1.0,  # 设置奖励权重。
         params={  # 设置参数字典。
             "command_name": "base_velocity",
-            "std": math.sqrt(0.10),
+            "std": math.sqrt(0.20),
         },
     )
     # penalty_track_lin_vel_xy_exp = RewTerm(
@@ -516,22 +516,15 @@ class RewardsCfg:  # 定义强化学习奖励项配置。
         weight=1.0,  # 设置奖励权重。
         params={  # 设置参数字典。
             "command_name": "base_velocity",
-            "std": math.sqrt(0.50),
+            "std": math.sqrt(0.80),
         },
     )
-    # track_projected_gravity_exp = RewTerm(
-    #     func=custom_mdp.reward_projected_gravity,
-    #     weight=8.,
-    #     params={
-    #         "tracking_gravity_sigma": 0.005,
-    #         "asset_cfg": SceneEntityCfg("robot"),
-    #     },
-    # )
+
     track_similar_legged_exp = RewTerm(  # 定义左右腿相似性奖励。
         func=custom_mdp.reward_similar_legged,  # 指定该项调用的函数。
         weight=0.8,  # 设置奖励权重。
         params={  # 设置参数字典。
-            "tracking_similar_legged_sigma": 0.25,
+            "tracking_similar_legged_sigma": 0.05,
             # Based on COD_module.py:
             # COD_LEG_ACTUATED_JOINT_NAMES =
             # [Left_front_joint, Left_rear_joint, Right_front_joint, Right_rear_joint].
@@ -549,59 +542,33 @@ class RewardsCfg:  # 定义强化学习奖励项配置。
         },
     )
 
-    #此处高度跟踪效果不好
-    track_base_height_exp = RewTerm(  # 定义底盘高度跟踪奖励。
-        func=custom_mdp.track_base_height_exp,  # 指定该项调用的函数。
-        weight=-0.0,  # 设置奖励权重。
-        params={  # 设置参数字典。
-            "command_name": "base_pos",
-            "std": math.sqrt(0.05),
-        },
-    )
+    # #此处高度跟踪效果不好
+    # track_base_height_exp = RewTerm(  # 定义底盘高度跟踪奖励。
+    #     func=custom_mdp.track_base_height_exp,  # 指定该项调用的函数。
+    #     weight=-0.0,  # 设置奖励权重。
+    #     params={  # 设置参数字典。
+    #         "command_name": "base_pos",
+    #         "std": math.sqrt(0.05),
+    #     },
+    # )
+
     # 平衡车重点：限制 z 方向速度、roll/pitch 角速度、姿态倾斜。
-    lin_vel_z_l2 = RewTerm(func=mdp.lin_vel_z_l2, weight=-0.5)  # 惩罚 z 方向线速度。
-    ang_vel_xy_l2 = RewTerm(func=mdp.ang_vel_xy_l2, weight=-1.5)  # 惩罚 roll/pitch 角速度。
+    lin_vel_z_l2 = RewTerm(func=mdp.lin_vel_z_l2, weight=-0.02)  # 惩罚 z 方向线速度。
+    ang_vel_xy_l2 = RewTerm(func=mdp.ang_vel_xy_l2, weight=-0.02)  # 惩罚 roll/pitch 角速度。
     flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-20.0)  # 惩罚机身姿态倾斜。
 
     # 电机动作和关节惩罚。
     # - dof_acc_l2: 惩罚关节速度变化过快，抑制高频抖动。
     # - action_rate_l2: 惩罚相邻控制步动作变化过快，抑制电机指令高频变化。
-    dof_vel_l2 = RewTerm(  # 定义关节速度惩罚。
-        func=mdp.joint_vel_l2,  # 指定该项调用的函数。
-        weight=-3.0e-3,  # 设置奖励权重。
+    # dof_vel_l2 = RewTerm(  # 定义关节速度惩罚。
+    #     func=mdp.joint_vel_l2,  # 指定该项调用的函数。
+    #     weight=-3.0e-3,  # 设置奖励权重。
+    #     params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ACTUATED_JOINT_NAMES)},  # 设置参数字典。
+    # )
+    dof_acc_l2 = RewTerm(  # 定义关节加速度惩罚。
+        func=mdp.joint_acc_l2,  # 指定该项调用的函数。
+        weight=-1.5e-7,  # 设置奖励权重。
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=COD_ACTUATED_JOINT_NAMES)},  # 设置参数字典。
-    )
-    # Keep the original total penalty exactly decomposed by joint so TensorBoard
-    # identifies which actuator produces the acceleration spikes.
-    dof_acc_left_front_l2 = RewTerm(
-        func=mdp.joint_acc_l2,
-        weight=-1.0e-5,
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Left_front_joint"])},
-    )
-    dof_acc_left_rear_l2 = RewTerm(
-        func=mdp.joint_acc_l2,
-        weight=-1.0e-5,
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Left_rear_joint"])},
-    )
-    dof_acc_left_wheel_l2 = RewTerm(
-        func=mdp.joint_acc_l2,
-        weight=-1.0e-5,
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Left_Wheel_joint"])},
-    )
-    dof_acc_right_front_l2 = RewTerm(
-        func=mdp.joint_acc_l2,
-        weight=-1.0e-5,
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Right_front_joint"])},
-    )
-    dof_acc_right_rear_l2 = RewTerm(
-        func=mdp.joint_acc_l2,
-        weight=-1.0e-5,
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Right_rear_joint"])},
-    )
-    dof_acc_right_wheel_l2 = RewTerm(
-        func=mdp.joint_acc_l2,
-        weight=-1.0e-5,
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=["Right_Wheel_joint"])},
     )
     action_rate_l2 = RewTerm(func=mdp.action_rate_l2, weight=-0.03)  # 惩罚动作变化率。
 

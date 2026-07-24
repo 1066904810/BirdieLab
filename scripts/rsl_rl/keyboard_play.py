@@ -94,14 +94,14 @@ class KeyboardCommand:
         released = event.type == carb.input.KeyboardEventType.KEY_RELEASE
         key = event.input
 
-        if key == carb.input.KeyboardInput.W:
-            self.forward = 1.0 if pressed else 0.0 if released and self.forward > 0.0 else self.forward
-        elif key == carb.input.KeyboardInput.S:
-            self.forward = -1.0 if pressed else 0.0 if released and self.forward < 0.0 else self.forward
-        elif key == carb.input.KeyboardInput.A:
-            self.yaw = 1.0 if pressed else 0.0 if released and self.yaw > 0.0 else self.yaw
-        elif key == carb.input.KeyboardInput.D:
-            self.yaw = -1.0 if pressed else 0.0 if released and self.yaw < 0.0 else self.yaw
+        if key == carb.input.KeyboardInput.UP:
+            self.forward = 2.5 if pressed else 0.0 if released and self.forward > 0.0 else self.forward
+        elif key == carb.input.KeyboardInput.DOWN:
+            self.forward = -2.5 if pressed else 0.0 if released and self.forward < 0.0 else self.forward
+        elif key == carb.input.KeyboardInput.LEFT:
+            self.yaw = 2 if pressed else 0.0 if released and self.yaw > 0.0 else self.yaw
+        elif key == carb.input.KeyboardInput.RIGHT:
+            self.yaw = -2 if pressed else 0.0 if released and self.yaw < 0.0 else self.yaw
         elif event.type == carb.input.KeyboardEventType.KEY_PRESS and key == carb.input.KeyboardInput.E:
             self._manual_reset_requested = True
         elif pressed and key in (carb.input.KeyboardInput.Q, carb.input.KeyboardInput.ESCAPE):

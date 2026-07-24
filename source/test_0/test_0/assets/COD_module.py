@@ -18,10 +18,10 @@ from isaaclab.assets.articulation import ArticulationCfg
 _THIS_DIR = Path(__file__).resolve().parent
 
 # COD 机器人 USD 目录
-COD_MODULE_DIR = _THIS_DIR / "robot" / "RL_Birdmodel" / "usd"
+COD_MODULE_DIR = _THIS_DIR / "robot" / "COD-2026RoboMaster-Balance-Simulation_File" / "USD"
 
 # COD 机器人 USD 文件路径
-COD_USD_PATH = COD_MODULE_DIR / "RL_Model_1.usd"
+COD_USD_PATH = COD_MODULE_DIR / "COD-2026RoboMaster-Balance.usd"
 
 
 # XML 中定义的所有关节
@@ -36,7 +36,7 @@ COD_ALL_JOINT_NAMES = [
     "Right_front_joint",
     "Right_front_child1_joint",
     "Right_front_child2_joint",
-    "Right_front_child3_joint",
+    "Right_front_joint3_joint",
     "Right_rear_joint",
     "Right_rear_child1_joint",
     # "Right_Wheel_joint",
@@ -74,7 +74,7 @@ COD_PASSIVE_JOINT_NAMES = [
     "Left_rear_child1_joint",
     "Right_front_child1_joint",
     "Right_front_child2_joint",
-    "Right_front_child3_joint",
+    "Right_front_joint3_joint",
     "Right_rear_child1_joint",
 ]
 
@@ -137,7 +137,7 @@ COD_ROBOT_CFG = ArticulationCfg(
     # 定义机器人初始状态
     init_state=ArticulationCfg.InitialStateCfg(
         # 初始放置高度，建议略高于地面，避免一开始穿模
-        pos=(0.0, 0.0, 0.012),
+        pos=(0.0, 0.0, 0.2),
         # 根据 XML 中所有关节名称设置初始关节位置
         joint_pos={
             # 左前连杆
@@ -153,7 +153,7 @@ COD_ROBOT_CFG = ArticulationCfg(
             "Right_front_joint": 0.0,
             "Right_front_child1_joint": 0.0,
             "Right_front_child2_joint": 0.0,
-            "Right_front_child3_joint": 0.0,
+            "Right_front_joint3_joint": 0.0,
             # 右后连杆与右轮
             "Right_rear_joint": 0.0,
             "Right_rear_child1_joint": 0.0,
@@ -162,8 +162,9 @@ COD_ROBOT_CFG = ArticulationCfg(
         # 所有关节初始速度为 0
         joint_vel={".*": 0.0},
     ),
-    # 软关节位置限位系数
-    soft_joint_pos_limit_factor=0.9,
+    # 使用完整关节限位作为 reset 允许范围，避免单边 rear 限位将
+    # 默认位置 -0.08/+0.08 rad 再夹紧到 -0.05*pi/+0.05*pi。
+    soft_joint_pos_limit_factor=1.0,
     # 核心：执行器模型
     actuators={
         # 四个腿部/平衡机构主动关节，对应 XML 中：
@@ -176,8 +177,8 @@ COD_ROBOT_CFG = ArticulationCfg(
             effort_limit=23.5,
             saturation_effort=23.5,
             velocity_limit=30.0,
-            stiffness=25.0,
-            damping=0.5,
+            stiffness=30,
+            damping=0.8,
             friction=0.01,
         ),
         # 左右轮电机，对应 XML 中：
@@ -189,7 +190,7 @@ COD_ROBOT_CFG = ArticulationCfg(
             saturation_effort=23.5,
             velocity_limit=60.0,
             stiffness=0.0,
-            damping=0.5,
+            damping=1.0,
             friction=0.01,
         ),
         # 被动连杆关节：XML 中有 joint，但没有 actuator。

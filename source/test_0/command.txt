@@ -1,0 +1,4 @@
+python scripts/rsl_rl/train.py --task COD-Balance --num_envs 1000 --max_iterations 300 --headless
+python scripts/rsl_rl/train.py --task COD-Balance --num_envs 10 --max_iterations 300
+python scripts/rsl_rl/play.py --task COD-Balance --num_envs 16
+python scripts/rsl_rl/keyboard_play.py --task COD-Balance --num_envs 1
