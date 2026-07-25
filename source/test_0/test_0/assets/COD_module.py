@@ -137,7 +137,7 @@ COD_ROBOT_CFG = ArticulationCfg(
     # 定义机器人初始状态
     init_state=ArticulationCfg.InitialStateCfg(
         # 初始放置高度，建议略高于地面，避免一开始穿模
-        pos=(0.0, 0.0, 0.2),
+        pos=(0.0, 0.0, 0.4),
         # 根据 XML 中所有关节名称设置初始关节位置
         joint_pos={
             # 左前连杆

@@ -6,6 +6,7 @@
 import math  # 导入数学库，用于 pi、sqrt 等数学常量和函数。
 
 import isaaclab.sim as sim_utils  # 导入 Isaac Lab 仿真工具模块并命名为 sim_utils。
+import isaaclab.terrains as terrain_gen
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg  # 导入机器人关节体配置和基础资产配置类。
 from isaaclab.envs import ManagerBasedRLEnvCfg  # 导入基于 Manager 的强化学习环境配置基类。
 from isaaclab.managers import CurriculumTermCfg as CurrTerm  # 导入课程学习项配置类并简写为 CurrTerm。
@@ -16,8 +17,10 @@ from isaaclab.managers import RewardTermCfg as RewTerm  # 导入奖励项配置�
 from isaaclab.managers import SceneEntityCfg  # 导入场景实体选择配置，用于指定资产、关节或刚体。
 from isaaclab.managers import TerminationTermCfg as DoneTerm  # 导入终止条件配置类并简写为 DoneTerm。
 from isaaclab.scene import InteractiveSceneCfg  # 导入交互式场景配置基类。
+from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.sensors import ContactSensorCfg  # 导入接触传感器配置类。
 from isaaclab.utils import configclass  # 导入配置类装饰器。
+from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR  # 导入 Isaac 与 Isaac Lab 的 Nucleus 资源目录常量。
 from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise  # 导入均匀加性噪声配置并简写为 Unoise。
 
 from test_0.assets.COD_module import COD_ROBOT_CFG as ROBOT_CFG  # 导入 COD 机器人配置并命名为 ROBOT_CFG。
@@ -104,138 +107,120 @@ COD_UNDESIRED_CONTACT_BODY_NAMES = [  # 定义不希望发生接触的刚体名�
 ##
 # Scene definition
 ##
-from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR  # 导入 Isaac 与 Isaac Lab 的 Nucleus 资源目录常量。
 
-from isaaclab.terrains import (HfDiscreteObstaclesTerrainCfg,
-                               HfRandomUniformTerrainCfg,
-                               HfPyramidSlopedTerrainCfg,
-                               HfPyramidStairsTerrainCfg,
-                               TerrainGeneratorCfg,
-                               TerrainImporterCfg)  # 导入地形导入器配置类。
+COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
+    size=(8.0, 8.0),
+    border_width=20.0,
+    num_rows=10,
+    num_cols=20,
+    horizontal_scale=0.1,
+    vertical_scale=0.005,
+    slope_threshold=None,
+    difficulty_range=(0.0, 1.0),
+    use_cache=False,
+    sub_terrains={
+        "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.20),
+        # 原项目 smooth slope 共 10%，内部包含正反坡
+        "smooth_slope": terrain_gen.HfPyramidSlopedTerrainCfg(
+            proportion=0.05,
+            slope_range=(0.0, 0.04),
+            platform_width=3.0,
+            border_width=0.25,
+        ),
+        "smooth_slope_inv": terrain_gen.HfInvertedPyramidSlopedTerrainCfg(
+            proportion=0.05,
+            slope_range=(0.0, 0.04),
+            platform_width=3.0,
+            border_width=0.25,
+        ),
 
-# --------------------------
-# 1. 子地形配置集合（四种地形混合）
-# --------------------------
-REGULAR_SUB_TERRAINS_CFG = {  # 定义四种地形类型，供课程地形生成器按难度行采样。
-    "random_hill": HfRandomUniformTerrainCfg(  # 随机起伏地形：训练机器人适应连续高度扰动。
-        proportion=0.25,  # 四分之一子地形为随机起伏。
-        size=(10.0, 10.0),  # 单块子地形长宽。
-        noise_range=(-0.12, 0.12),  # 随机高度扰动范围。
-        noise_step=0.02,  # 随机高度采样步长。
-        downsampled_scale=0.5,  # 降采样尺度，让地形起伏更平滑。
-        border_width=0.5,  # 子地形边界宽度。
-        horizontal_scale=0.1,  # 高度场水平分辨率。
-        vertical_scale=0.005,  # 高度场垂直分辨率。
-        slope_threshold=0.75,  # 超过该坡度阈值时进行坡面处理。
-    ),
-    "slope_pyramid": HfPyramidSlopedTerrainCfg(  # 规则金字塔斜坡：difficulty 越高坡度越大。
-        proportion=0.25,  # 四分之一子地形为斜坡。
-        size=(10.0, 10.0),  # 单块子地形长宽。
-        slope_range=(0.0, 0.45),  # 从平缓坡逐步增加到较陡坡。
-        platform_width=2.0,  # 中央平台宽度，方便机器人出生和过渡。
-        inverted=False,  # 使用向上金字塔斜坡。
-        border_width=0.5,  # 子地形边界宽度。
-        horizontal_scale=0.1,  # 高度场水平分辨率。
-        vertical_scale=0.005,  # 高度场垂直分辨率。
-        slope_threshold=0.75,  # 超过该坡度阈值时进行坡面处理。
-    ),
-    "stairs_pyramid": HfPyramidStairsTerrainCfg(  # 规则金字塔台阶：difficulty 越高台阶越高。
-        proportion=0.25,  # 四分之一子地形为台阶。
-        size=(10.0, 10.0),  # 单块子地形长宽。
-        step_height_range=(0.02, 0.16),  # 从低台阶逐步增加到高台阶。
-        step_width=0.45,  # 台阶宽度，保持几何规律性。
-        platform_width=2.0,  # 中央平台宽度。
-        inverted=False,  # 使用向上金字塔台阶。
-        border_width=0.5,  # 子地形边界宽度。
-        horizontal_scale=0.1,  # 高度场水平分辨率。
-        vertical_scale=0.005,  # 高度场垂直分辨率。
-        slope_threshold=0.75,  # 坡度阈值。
-    ),
-    "discrete_obstacle": HfDiscreteObstaclesTerrainCfg(  # 离散障碍物地形：训练机器人跨越/绕过块状障碍。
-        proportion=0.25,  # 四分之一子地形为离散障碍物。
-        size=(10.0, 10.0),  # 单块子地形长宽。
-        num_obstacles=12,  # 每块地形中的障碍物数量。
-        obstacle_width_range=(0.3, 0.8),  # 障碍物宽度范围。
-        obstacle_height_range=(-0.12, 0.18),  # 障碍物高度范围。
-        obstacle_height_mode="choice",  # 从高度范围内离散采样障碍物高度。
-        platform_width=2.0,  # 中央平台宽度，保证出生区域相对稳定。
-        border_width=0.5,  # 子地形边界宽度。
-        horizontal_scale=0.1,  # 高度场水平分辨率。
-        vertical_scale=0.005,  # 高度场垂直分辨率。
-        slope_threshold=0.75,  # 坡度阈值。
-    ),
-}
+        # 近似原项目 rough slope
+        # 原项目实际是 slope + random rough 的叠加，内置配置无法直接组合
+        "random_rough": terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=0.15,
+            noise_range=(0.0, 0.05),
+            noise_step=0.005,
+            downsampled_scale=0.2,
+            border_width=0.25,
+        ),
 
-# --------------------------
-# 2. 核心 TerrainGeneratorCfg 地形生成器总配置
-# --------------------------
-REGULAR_TERRAIN_GENERATOR_CFG = TerrainGeneratorCfg(  # 创建课程地形生成器总配置。
-    seed=42,  # 固定随机种子，保证地形布局可复现。
-    # curriculum=True,  # 开启按行递增难度；环境 __post_init__ 会根据 CurriculumCfg 再同步该开关。
-    size=(10.0, 10.0),  # 单块子地形长宽。
-    border_width=0.6,  # 整体地形边界宽度。
-    border_height=1.0,  # 整体地形边界高度。
-    num_rows=8,  # 难度行数：0 最简单，7 最困难。
-    num_cols=4,  # 地形列数：四种地形按比例分布到各列。
-    color_scheme="height",  # 按高度给地形着色，便于观察难度变化。
-    horizontal_scale=0.1,  # 高度场水平分辨率。
-    vertical_scale=0.005,  # 高度场垂直分辨率。
-    slope_threshold=0.75,  # 坡度阈值。
-    sub_terrains=REGULAR_SUB_TERRAINS_CFG,  # 绑定上面定义的四种子地形集合。
-    difficulty_range=(0.0, 1.0),  # 子地形难度插值范围。
-    use_cache=True,  # 使用缓存，加速重复生成。
-    cache_dir="/tmp/isaaclab/robot_terrains",  # 地形缓存目录。
+        # 原项目楼梯比例：35% / 25%
+        "pyramid_stairs": terrain_gen.MeshPyramidStairsTerrainCfg(
+            proportion=0.20,
+            step_height_range=(0.05, 0.07),
+            step_width=0.31,
+            platform_width=3.0,
+            border_width=1.0,
+            holes=False,
+        ),
+        "pyramid_stairs_inv": terrain_gen.MeshInvertedPyramidStairsTerrainCfg(
+            proportion=0.15,
+            step_height_range=(0.03, 0.05),
+            step_width=0.31,
+            platform_width=3.0,
+            border_width=1.0,
+            holes=False,
+        ),
+
+        # 对齐原项目 discrete obstacles，而不是密集砖缝 boxes
+        "discrete_obstacles": terrain_gen.HfDiscreteObstaclesTerrainCfg(
+            proportion=0.20,
+            obstacle_height_mode="choice",
+            obstacle_width_range=(1.0, 2.0),
+            obstacle_height_range=(0.01, 0.03),
+            num_obstacles=20,
+            platform_width=3.0,
+            border_width=0.25,
+        ),
+    },
 )
 
 
 
-
 @configclass  # 将下面的类注册为 Isaac Lab 配置类。
-class MySceneCfg(InteractiveSceneCfg):  # 定义交互式训练场景配置。
+class RobotSceneCfg(InteractiveSceneCfg):  # 定义交互式训练场景配置。
     """Configuration for the terrain scene with a legged robot."""
 
-    # ground terrain
-    terrain = TerrainImporterCfg(  # 创建地面地形配置。
-        prim_path="/World/ground",  # 指定 USD prim 路径。
-        terrain_type="plane",  # 指定地形类型。
-        collision_group=-1,  # 设置碰撞组。
-        physics_material=sim_utils.RigidBodyMaterialCfg(  # 配置物理材质。
-            friction_combine_mode="multiply",  # 设置摩擦组合方式。
-            restitution_combine_mode="multiply",  # 设置弹性恢复组合方式。
-            static_friction=1.0,  # 设置静摩擦系数。
-            dynamic_friction=1.0,  # 设置动摩擦系数。
-        ),
-        visual_material=sim_utils.MdlFileCfg(  # 配置可视化材质。
-            mdl_path=f"{ISAACLAB_NUCLEUS_DIR}/Materials/TilesMarbleSpiderWhiteBrickBondHoned/TilesMarbleSpiderWhiteBrickBondHoned.mdl",  # 指定 MDL 材质路径。
-            project_uvw=True,  # 启用 UVW 投影。
-            texture_scale=(0.25, 0.25),  # 设置纹理缩放。
-        ),
-        debug_vis=False,  # 设置是否显示调试可视化。
-    )
-
-
-    # # curriculum regular terrain
-    # # 注意：上面的平地 terrain 代码保留作为参照对比；下面定义同名 terrain，实际运行时使用规则课程地形。
-    # terrain = TerrainImporterCfg(  # 创建规则课程地形配置，用于训练地形难度逐步提升。
-    #     prim_path="/World/ground",  # 指定随机地形生成到同一个 USD prim 路径，保持场景其它代码不变。
-    #     terrain_type="generator",  # 使用地形生成器模式，而不是简单平面模式。
-    #     terrain_generator=REGULAR_TERRAIN_GENERATOR_CFG,  # 使用类外定义的四地形课程地形生成配置。
-    #     max_init_terrain_level=2,  # 初始只从低难度行采样，之后由课程学习逐步提升。
-    #     collision_group=-1,  # 设置碰撞组，与平地配置保持一致。
-    #     physics_material=sim_utils.RigidBodyMaterialCfg(  # 配置随机地形的物理材质。
-    #         friction_combine_mode="multiply",  # 设置摩擦组合方式，与平地配置保持一致。
-    #         restitution_combine_mode="multiply",  # 设置弹性恢复组合方式，与平地配置保持一致。
-    #         static_friction=1.0,  # 设置静摩擦系数，与平地配置保持一致。
-    #         dynamic_friction=1.0,  # 设置动摩擦系数，与平地配置保持一致。
+    # #平地预训练
+    # terrain = TerrainImporterCfg(  # 创建地面地形配置。
+    #     prim_path="/World/ground",  # 指定 USD prim 路径。
+    #     terrain_type="plane",  # 指定地形类型。
+    #     collision_group=-1,  # 设置碰撞组。
+    #     physics_material=sim_utils.RigidBodyMaterialCfg(  # 配置物理材质。
+    #         friction_combine_mode="multiply",  # 设置摩擦组合方式。
+    #         restitution_combine_mode="multiply",  # 设置弹性恢复组合方式。
+    #         static_friction=1.0,  # 设置静摩擦系数。
+    #         dynamic_friction=1.0,  # 设置动摩擦系数。
     #     ),
-    #     visual_material=sim_utils.MdlFileCfg(  # 配置随机地形的可视化材质。
+    #     visual_material=sim_utils.MdlFileCfg(  # 配置可视化材质。
     #         mdl_path=f"{ISAACLAB_NUCLEUS_DIR}/Materials/TilesMarbleSpiderWhiteBrickBondHoned/TilesMarbleSpiderWhiteBrickBondHoned.mdl",  # 指定 MDL 材质路径。
-    #         project_uvw=True,  # 启用 UVW 投影，避免纹理随地形拉伸异常。
-    #         texture_scale=(0.25, 0.25),  # 设置纹理缩放，与平地配置保持一致。
+    #         project_uvw=True,  # 启用 UVW 投影。
+    #         texture_scale=(0.25, 0.25),  # 设置纹理缩放。
     #     ),
-    #     debug_vis=False,  # 设置是否显示地形调试可视化。
+    #     debug_vis=False,  # 设置是否显示调试可视化。
     # )
 
+    #复杂地形训练
+    terrain = TerrainImporterCfg(
+        prim_path="/World/ground",
+        terrain_type="generator",  # "plane", "generator"
+        terrain_generator=COBBLESTONE_ROAD_CFG,  # None, ROUGH_TERRAINS_CFG
+        max_init_terrain_level=0,
+        use_terrain_origins = True,
+        collision_group=-1,
+        physics_material=sim_utils.RigidBodyMaterialCfg(
+            friction_combine_mode="multiply",
+            restitution_combine_mode="multiply",
+            static_friction=1.0,
+            dynamic_friction=1.0,
+        ),
+        visual_material=sim_utils.MdlFileCfg(
+            mdl_path=f"{ISAACLAB_NUCLEUS_DIR}/Materials/TilesMarbleSpiderWhiteBrickBondHoned/TilesMarbleSpiderWhiteBrickBondHoned.mdl",
+            project_uvw=True,
+            texture_scale=(0.25, 0.25),
+        ),
+        debug_vis=False,
+    )
     # 机器人会被生成到：
     # /World/envs/env_0/Robot
     # /World/envs/env_1/Robot
@@ -628,7 +613,7 @@ class CurriculumCfg:  # 定义课程学习配置。
 class LocomotionVelocityFlatEnvCfg(ManagerBasedRLEnvCfg):  # 定义平地速度跟踪强化学习环境总配置。
     """COD balance robot velocity-tracking environment on flat ground."""
 
-    scene: MySceneCfg = MySceneCfg(num_envs=4096, env_spacing=2.5)  # 创建 4096 个并行环境并设置间距。
+    scene: RobotSceneCfg = RobotSceneCfg(num_envs=4096, env_spacing=2.5)  # 创建 4096 个并行环境并设置间距。
 
     observations: ObservationsCfg = ObservationsCfg()  # 绑定观测配置。
     actions: ActionsCfg = ActionsCfg()  # 绑定动作配置。
@@ -637,7 +622,7 @@ class LocomotionVelocityFlatEnvCfg(ManagerBasedRLEnvCfg):  # 定义平地速度�
     rewards: RewardsCfg = RewardsCfg()  # 绑定奖励配置。
     terminations: TerminationsCfg = TerminationsCfg()  # 绑定终止条件配置。
     events: EventCfg = EventCfg()  # 绑定事件配置。
-    # curriculum: CurriculumCfg = CurriculumCfg()  # 绑定课程学习配置。
+    curriculum: CurriculumCfg = CurriculumCfg()  # 绑定课程学习配置。
 
 
     def __post_init__(self):  # 定义配置初始化后的修正钩子。
