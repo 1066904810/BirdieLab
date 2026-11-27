@@ -1,5 +1,12 @@
+#预训练
 python scripts/rsl_rl/train.py --task COD-Balance --num_envs 1000 --max_iterations 300 --headless
+#复杂地形训练（需要改地形配置）
 python scripts/rsl_rl/train.py --task COD-Balance --num_envs 1000 --max_iterations 300 --checkpoint model_999.pt --headless
+#可视化训练验证
 python scripts/rsl_rl/train.py --task COD-Balance --num_envs 10 --max_iterations 300
+#可视化训练评估
 python scripts/rsl_rl/play.py --task COD-Balance --num_envs 16
+#可视化控制评估
 python scripts/rsl_rl/keyboard_play.py --task COD-Balance --num_envs 1
+#正运动学验证
+python scripts/debug/cod_kinematic_debug.py --num_envs 1 --device cpu
